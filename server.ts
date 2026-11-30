@@ -48,6 +48,86 @@ app.get('/api/gemini/status', (_req, res) => {
   });
 });
 
+// Public LearnLink Pro Google Drive Promo Folder Indexer (strictly locked to official folder ID)
+const LEARNLINK_DRIVE_FOLDER_ID = '1qqyaIRNxdxH55fvy7Qkf4pDSTKP0TIkc';
+let cachedDriveVideos: {
+  fetchedAt: number;
+  videos: Array<{ id: string; title: string; embedUrl: string }>;
+} | null = null;
+
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/g, "'");
+}
+
+app.get('/api/media/drive-videos', async (req, res) => {
+  try {
+    const forceRefresh = req.query.refresh === '1';
+    if (
+      !forceRefresh &&
+      cachedDriveVideos &&
+      Date.now() - cachedDriveVideos.fetchedAt < 5 * 60 * 1000
+    ) {
+      res.json({ videos: cachedDriveVideos.videos, cached: true });
+      return;
+    }
+
+    const driveRes = await fetch(
+      `https://drive.google.com/embeddedfolderview?id=${LEARNLINK_DRIVE_FOLDER_ID}#list`,
+      {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; LearnLinkProMediaCenter/1.0)',
+        },
+      }
+    );
+
+    if (!driveRes.ok) {
+      res.json({ videos: cachedDriveVideos?.videos || [], fallback: true });
+      return;
+    }
+
+    const html = await driveRes.text();
+    const entryRegex =
+      /<div class="flip-entry"[^>]*id="entry-([a-zA-Z0-9_-]+)"[\s\S]*?<a href="([^"]+)"[\s\S]*?<div class="flip-entry-title">([^<]+)<\/div>/g;
+    const videos: Array<{ id: string; title: string; embedUrl: string }> = [];
+    let match: RegExpExecArray | null;
+
+    while ((match = entryRegex.exec(html)) !== null) {
+      const id = match[1];
+      const href = match[2];
+      const title = decodeHtmlEntities(match[3].trim());
+      if (!href.includes('/folders/') && id && title) {
+        videos.push({
+          id,
+          title,
+          embedUrl: `https://drive.google.com/file/d/${id}/preview`,
+        });
+      }
+    }
+
+    if (videos.length > 0) {
+      cachedDriveVideos = {
+        fetchedAt: Date.now(),
+        videos,
+      };
+    }
+
+    res.json({
+      videos: videos.length > 0 ? videos : cachedDriveVideos?.videos || [],
+    });
+  } catch {
+    res.json({
+      videos: cachedDriveVideos?.videos || [],
+      fallback: true,
+    });
+  }
+});
+
 // 1. Low-Latency Native TTS Endpoint (`gemini-3.8-flash-lite-tts`)
 app.post('/api/gemini/tts', async (req, res) => {
   try {
@@ -423,6 +503,100 @@ Learner Recent Review Queue: ${(weakWords || []).join(', ') || 'None yet'}`,
                   usageNote: { type: Type.STRING },
                 },
               },
+            },
+          },
+        },
+      },
+    });
+
+    const parsed = JSON.parse((response.text ?? '{}').trim());
+    res.json(parsed);
+  } catch {
+    res.json({
+      useLocalFallback: true,
+    });
+  }
+});
+
+// 5. AI Text Reader & Bilingual Chat Assistant (`gemini-4-hydrogen`)
+app.post('/api/gemini/reader-chat', async (req, res) => {
+  try {
+    const { text, action, learningDirection, history } = req.body as {
+      text: string;
+      action?: 'translate' | 'explain' | 'simplify' | 'chat';
+      learningDirection?: 'EN_TO_ID' | 'ID_TO_EN';
+      history?: Array<{ sender: 'user' | 'ai'; text: string }>;
+    };
+
+    if (!text || typeof text !== 'string') {
+      res.status(400).json({ error: 'Text is required.' });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.json({
+        useLocalFallback: true,
+        reason: 'API_KEY_NOT_SET',
+      });
+      return;
+    }
+
+    const recentHistory = (history || [])
+      .slice(-6)
+      .map((m) => `${m.sender === 'user' ? 'Learner' : 'LearnLink AI'}: ${m.text}`)
+      .join('\n');
+
+    const actionDirective =
+      action === 'translate'
+        ? 'Translate the pasted text accurately between English and Bahasa Indonesia (detect which language was pasted and produce the natural fluent translation in the companion language), and provide a brief pronunciation tip.'
+        : action === 'explain'
+        ? 'Give a clear, friendly pronunciation and vocabulary breakdown of the pasted text so a bilingual English/Bahasa Indonesia learner can read it aloud smoothly.'
+        : action === 'simplify'
+        ? 'Rewrite the pasted text into clear, easy-to-speak sentences suitable for reading aloud, plus its companion translation.'
+        : 'Respond helpfully as LearnLink Pro AI bilingual voice tutor. If the learner pasted a passage, acknowledge it clearly, provide its bilingual counterpart (English ⇄ Bahasa Indonesia), and offer a helpful reading tip.';
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: `Learning Direction: ${
+        learningDirection === 'ID_TO_EN'
+          ? 'Bahasa Indonesia speaker learning English'
+          : 'English speaker learning Bahasa Indonesia'
+      }
+Task: ${actionDirective}
+
+Recent Chat:
+${recentHistory}
+
+Learner Input / Pasted Text:
+"""
+${text.slice(0, 2500)}
+"""`,
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        systemInstruction:
+          'You are the LearnLink Pro AI Voice Reader & Bilingual Tutor for English and Bahasa Indonesia. Keep spokenText crisp, natural, and pleasant to listen to aloud.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            spokenText: {
+              type: Type.STRING,
+              description:
+                'The primary text meant to be read aloud clearly to the user.',
+            },
+            spokenLangBcp47: {
+              type: Type.STRING,
+              description: 'Must be either "id-ID" or "en-US".',
+            },
+            companionTranslation: {
+              type: Type.STRING,
+              description:
+                'The companion English or Bahasa Indonesia translation.',
+            },
+            pronunciationTip: {
+              type: Type.STRING,
+              description: 'Concise 1-sentence speaking or syllable tip.',
             },
           },
         },

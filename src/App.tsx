@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   ArrowLeftRight,
   Film,
+  MessageSquareText,
 } from 'lucide-react';
 import {
   DIALECT_OPTIONS,
@@ -38,6 +39,10 @@ import { FlashcardDeck } from './components/FlashcardDeck';
 import { DashboardAndSocial } from './components/DashboardAndSocial';
 import { LearnLinkEcosystem } from './components/LearnLinkEcosystem';
 import {
+  AIReaderChat,
+  FloatingAIReaderLauncher,
+} from './components/AIReaderChat';
+import {
   PWAInstallButton,
   OfflineIndicator,
 } from './components/PWAInstallButton';
@@ -47,6 +52,7 @@ import { triggerRoyalConfetti } from './utils/confetti';
 type ActiveModuleTab =
   | 'landing'
   | 'pronunciation'
+  | 'reader'
   | 'roleplay'
   | 'flashcards'
   | 'dashboard';
@@ -56,8 +62,8 @@ export default function App() {
   const [simulatedOffline, setSimulatedOffline] = useState<boolean>(false);
   const isOffline = !browserOnline || simulatedOffline;
 
-  // Start on the new Landing Page with centered Media Player & Welcome Greeting
   const [activeTab, setActiveTab] = useState<ActiveModuleTab>('landing');
+  const [isReaderDrawerOpen, setIsReaderDrawerOpen] = useState<boolean>(false);
   const [activeIndustry, setActiveIndustry] =
     useState<IndustryTrack>('At Home');
   const [learningDirection, setLearningDirection] = useState<
@@ -249,7 +255,7 @@ export default function App() {
                 : 'hover:text-slate-900'
             }`}
           >
-            Welcome & Promo
+            Welcome
           </a>
           <a
             href="#pronunciation"
@@ -266,6 +272,21 @@ export default function App() {
             Follow & Speak
           </a>
           <a
+            href="#reader"
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveTab('reader');
+              setIsReaderDrawerOpen(false);
+            }}
+            className={`transition-colors whitespace-nowrap shrink-0 py-1 ${
+              activeTab === 'reader'
+                ? 'text-blue-900 font-semibold underline decoration-amber-500 decoration-2 underline-offset-8'
+                : 'hover:text-slate-900'
+            }`}
+          >
+            AI Text Reader
+          </a>
+          <a
             href="#roleplay"
             onClick={(e) => {
               e.preventDefault();
@@ -280,20 +301,6 @@ export default function App() {
             AI Roleplay
           </a>
           <a
-            href="#flashcards"
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveTab('flashcards');
-            }}
-            className={`transition-colors whitespace-nowrap shrink-0 py-1 ${
-              activeTab === 'flashcards'
-                ? 'text-blue-900 font-semibold underline decoration-amber-500 decoration-2 underline-offset-8'
-                : 'hover:text-slate-900'
-            }`}
-          >
-            Flashcards
-          </a>
-          <a
             href="#dashboard"
             onClick={(e) => {
               e.preventDefault();
@@ -305,7 +312,7 @@ export default function App() {
                 : 'hover:text-slate-900'
             }`}
           >
-            Progress & Social
+            Progress
           </a>
         </nav>
 
@@ -420,7 +427,7 @@ export default function App() {
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Film className="w-3.5 h-3.5 text-amber-600" />
-                  Promo Player
+                  Promo
                 </button>
 
                 <button
@@ -433,7 +440,23 @@ export default function App() {
                   }`}
                 >
                   <Mic className="w-3.5 h-3.5 text-amber-400" />
-                  Follow & Speak Studio
+                  Follow & Speak
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('reader');
+                    setIsReaderDrawerOpen(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    activeTab === 'reader'
+                      ? 'bg-blue-900 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <MessageSquareText className="w-3.5 h-3.5 text-amber-400" />
+                  AI Text Reader
                 </button>
 
                 <button
@@ -446,7 +469,7 @@ export default function App() {
                   }`}
                 >
                   <MessageSquare className="w-3.5 h-3.5 text-amber-400" />
-                  Conversational AI Agents
+                  AI Roleplay
                 </button>
 
                 <button
@@ -459,7 +482,7 @@ export default function App() {
                   }`}
                 >
                   <Layers className="w-3.5 h-3.5 text-amber-400" />
-                  AI Flashcards ({cards.length})
+                  Flashcards ({cards.length})
                 </button>
 
                 <button
@@ -619,6 +642,14 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'reader' && (
+            <AIReaderChat
+              mode="full"
+              learningDirection={learningDirection}
+              isOffline={isOffline}
+            />
+          )}
+
           {activeTab === 'roleplay' && (
             <ConversationalRoleplay
               activeIndustry={activeIndustry}
@@ -665,6 +696,32 @@ export default function App() {
 
           <LearnLinkEcosystem />
         </main>
+      )}
+
+      {/* Slide-Over AI Paste & Read Chat Drawer (Accessible from Landing Page & Every Tab) */}
+      {isReaderDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-2xs">
+          <div className="w-full max-w-lg h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col">
+            <AIReaderChat
+              mode="drawer"
+              learningDirection={learningDirection}
+              isOffline={isOffline}
+              onCloseDrawer={() => setIsReaderDrawerOpen(false)}
+              onOpenFullReader={() => {
+                setIsReaderDrawerOpen(false);
+                setActiveTab('reader');
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Floating Launcher (Hidden when already inside Full AI Text Reader tab) */}
+      {activeTab !== 'reader' && (
+        <FloatingAIReaderLauncher
+          isOpen={isReaderDrawerOpen}
+          onToggle={() => setIsReaderDrawerOpen(true)}
+        />
       )}
 
       {/* Clean Minimalist Footer */}
