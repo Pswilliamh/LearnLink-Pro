@@ -1,0 +1,6 @@
+{
+  "name": "NusantaraFluent",
+  "description": "AI-powered English and Bahasa Indonesia language mastery platform featuring Garuda mascot guidance, real-time speech and pronunciation analysis, regional dialects, conversational roleplay agents, offline traveler packs, and daily social challenges.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
