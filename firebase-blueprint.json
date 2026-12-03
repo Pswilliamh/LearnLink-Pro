@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private member account, approval status, WhatsApp access inquiry note, and synced XP progress.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the member."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified email address of the member."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Learner display name."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "revoked"],
+          "description": "Access approval status managed by LearnLink Pro Admin."
+        },
+        "whatsappContact": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional WhatsApp number or handle shared by the user for access approval."
+        },
+        "requestNote": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional access request message or learning goal."
+        },
+        "xpTotal": {
+          "type": "integer",
+          "description": "Cumulative XP earned inside LearnLink Pro."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "status",
+        "whatsappContact",
+        "requestNote",
+        "xpTotal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PreapprovalRecord": {
+      "title": "PreapprovalRecord",
+      "description": "Admin-managed allowlist of emails pre-approved via WhatsApp before signing in.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Lowercase email address granted automatic approval upon Google sign-in."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Admin note (e.g., WhatsApp contact name or student cohort)."
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who added this pre-approval."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the pre-approval was created."
+        }
+      },
+      "required": ["email", "note", "addedByUid", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator directory record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified administrator email."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was recorded."
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private learner profile, approval status, WhatsApp inquiry note, and synced XP."
+    },
+    "/preapprovals/{emailKey}": {
+      "schema": { "$ref": "#/entities/PreapprovalRecord" },
+      "description": "Admin-managed pre-approved email keys matching normalized lowercase email."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator registry supporting RBAC lookup."
+    }
+  }
+}

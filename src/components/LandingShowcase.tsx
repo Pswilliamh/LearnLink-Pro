@@ -15,7 +15,10 @@ import {
   ChevronRight,
   Sparkles,
   ExternalLink,
+  MessageCircle,
+  Lock,
 } from 'lucide-react';
+import { WHATSAPP_ACCESS_URL } from '../firebase';
 import {
   HERO_LEARNLINK_URL,
   SCENE_HOME_URL,
@@ -370,12 +373,18 @@ const PROMO_REEL_SCENES: PromoReelScene[] = [
 
 interface LandingShowcaseProps {
   onEnterStudio: () => void;
+  onOpenSample: () => void;
+  onRequestLogin: () => void;
+  isApproved: boolean;
   activeDialect: DialectOption;
   isOffline: boolean;
 }
 
 export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
   onEnterStudio,
+  onOpenSample,
+  onRequestLogin,
+  isApproved,
   isOffline,
 }) => {
   const [playerMode, setPlayerMode] = useState<
@@ -1265,7 +1274,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 self-end md:self-center shrink-0">
+        <div className="flex flex-wrap items-center gap-2 self-end md:self-center shrink-0">
           <button
             type="button"
             onClick={handleSpeakWelcomeGreeting}
@@ -1279,16 +1288,55 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             {isSpeakingWelcome ? 'Speaking...' : 'Hear Welcome'}
           </button>
 
+          {!isApproved && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  stopActiveSpeechPlayback();
+                  onOpenSample();
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-blue-200 bg-blue-50 text-xs font-semibold text-blue-900 hover:bg-blue-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                <span>Try Free Sample</span>
+              </button>
+
+              <a
+                href={WHATSAPP_ACCESS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 text-blue-950 text-xs font-bold hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0 shadow-xs"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>WhatsApp for Access</span>
+              </a>
+            </>
+          )}
+
           <button
             type="button"
             onClick={() => {
               stopActiveSpeechPlayback();
-              onEnterStudio();
+              if (isApproved) {
+                onEnterStudio();
+              } else {
+                onRequestLogin();
+              }
             }}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-900 text-white text-xs sm:text-sm font-semibold hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+            className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-blue-900 text-white text-xs sm:text-sm font-semibold hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
           >
-            <span>Enter Speaking Studio</span>
-            <ArrowRight className="w-4 h-4 text-amber-300" />
+            {isApproved ? (
+              <>
+                <span>Enter Speaking Studio</span>
+                <ArrowRight className="w-4 h-4 text-amber-300" />
+              </>
+            ) : (
+              <>
+                <Lock className="w-3.5 h-3.5 text-amber-300" />
+                <span>Member Login</span>
+              </>
+            )}
           </button>
         </div>
       </div>

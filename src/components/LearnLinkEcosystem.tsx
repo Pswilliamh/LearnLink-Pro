@@ -11,6 +11,7 @@ import {
   AppWindow,
   Play,
   ExternalLink,
+  Lock,
 } from 'lucide-react';
 import {
   UNSCRAMBLE_PALS_VIDEOS,
@@ -90,7 +91,15 @@ const ECOSYSTEM_APPS: EcosystemApp[] = [
   },
 ];
 
-export const LearnLinkEcosystem: React.FC = () => {
+interface LearnLinkEcosystemProps {
+  isApproved?: boolean;
+  onRequireAccess?: (appTitle: string) => void;
+}
+
+export const LearnLinkEcosystem: React.FC<LearnLinkEcosystemProps> = ({
+  isApproved = false,
+  onRequireAccess,
+}) => {
   const [activeAppId, setActiveAppId] = useState<string | null>(null);
   const [isFullscreenWindow, setIsFullscreenWindow] = useState<boolean>(false);
   const [iframeReloadKey, setIframeReloadKey] = useState<number>(0);
@@ -105,6 +114,13 @@ export const LearnLinkEcosystem: React.FC = () => {
     UNSCRAMBLE_PALS_VIDEOS[0];
 
   const handleOpenApp = (appId: string) => {
+    const targetApp = ECOSYSTEM_APPS.find((a) => a.id === appId);
+    if (targetApp && targetApp.kind === 'webapp' && !isApproved) {
+      if (onRequireAccess) {
+        onRequireAccess(targetApp.title);
+      }
+      return;
+    }
     setActiveAppId(appId);
     setIsFrameLoading(true);
     setIframeReloadKey((k) => k + 1);
@@ -135,7 +151,11 @@ export const LearnLinkEcosystem: React.FC = () => {
                 The LearnLink Family of Apps &amp; Channels
               </span>
               <span aria-hidden="true">·</span>
-              <span>Embedded In-App Experience · EN ⇄ ID Suite</span>
+              <span>
+                {isApproved
+                  ? 'Member Access Unlocked · Embedded Suite'
+                  : 'Members-Only Web Apps · Free YouTube Preview'}
+              </span>
             </div>
             <h2
               id="ecosystem-heading"
@@ -144,11 +164,23 @@ export const LearnLinkEcosystem: React.FC = () => {
               Launch Companion LearnLink Apps Right Inside This Window
             </h2>
             <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-              You are in <strong className="text-blue-950">LearnLink Pro</strong>.
-              Open any companion LearnLink web app or watch our{' '}
-              <strong className="text-blue-950">Unscramble Pals</strong> YouTube
-              channel directly inside an embedded LearnLink window—without ever
-              leaving your session.
+              {isApproved ? (
+                <>
+                  You are in{' '}
+                  <strong className="text-blue-950">LearnLink Pro</strong>. Open
+                  any companion LearnLink web app or watch our{' '}
+                  <strong className="text-blue-950">Unscramble Pals</strong>{' '}
+                  YouTube channel directly inside an embedded LearnLink window.
+                </>
+              ) : (
+                <>
+                  Watch our{' '}
+                  <strong className="text-blue-950">Unscramble Pals</strong>{' '}
+                  episodes freely right here. Approved members also unlock full
+                  embedded access to Kids Word Unscrambler, LearnLink 2.0, and
+                  Dominion Freedom Guide 2.0.
+                </>
+              )}
             </p>
           </div>
 
@@ -161,43 +193,54 @@ export const LearnLinkEcosystem: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {ECOSYSTEM_APPS.map((app) => (
-            <button
-              key={app.id}
-              type="button"
-              onClick={() => handleOpenApp(app.id)}
-              className="group text-left flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-5 transition-all hover:bg-white hover:border-amber-400 hover:shadow-sm space-y-4 cursor-pointer"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-blue-900">
-                    {app.indexLabel}
+          {ECOSYSTEM_APPS.map((app) => {
+            const isLockedForVisitor = app.kind === 'webapp' && !isApproved;
+            return (
+              <button
+                key={app.id}
+                type="button"
+                onClick={() => handleOpenApp(app.id)}
+                className="group text-left flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-5 transition-all hover:bg-white hover:border-amber-400 hover:shadow-sm space-y-4 cursor-pointer"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-blue-900">
+                      {app.indexLabel}
+                    </span>
+                    <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 group-hover:border-amber-300 transition-colors">
+                      {app.icon}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 font-display group-hover:text-blue-900 transition-colors">
+                      {app.title}
+                    </h3>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {app.stage}
+                    </div>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {app.description}
+                  </p>
+                </div>
+
+                <div className="pt-3 border-t border-slate-200/70 flex items-center justify-between gap-2 text-xs font-semibold text-blue-900 group-hover:text-amber-700 transition-colors">
+                  <span>
+                    {isLockedForVisitor
+                      ? 'Member Login Required'
+                      : app.ctaLabel}
                   </span>
-                  <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 group-hover:border-amber-300 transition-colors">
-                    {app.icon}
-                  </div>
+                  {isLockedForVisitor ? (
+                    <Lock className="w-4 h-4 shrink-0 text-amber-600" />
+                  ) : (
+                    <AppWindow className="w-4 h-4 shrink-0 text-amber-600" />
+                  )}
                 </div>
-
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 font-display group-hover:text-blue-900 transition-colors">
-                    {app.title}
-                  </h3>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {app.stage}
-                  </div>
-                </div>
-
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  {app.description}
-                </p>
-              </div>
-
-              <div className="pt-3 border-t border-slate-200/70 flex items-center justify-between gap-2 text-xs font-semibold text-blue-900 group-hover:text-amber-700 transition-colors">
-                <span>{app.ctaLabel}</span>
-                <AppWindow className="w-4 h-4 shrink-0 text-amber-600" />
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       </section>
 
